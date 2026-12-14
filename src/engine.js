@@ -343,13 +343,14 @@ export class Engine {
     const frozen = new Map();
     if (tr && tr.a.type === 'video') frozen.set(tr.a.id, Math.max(tr.a.in, srcEnd(tr.a) - 0.05));
 
-    this._syncMedia(t, frozen);
+    // Fast export hands decoded frames straight in (this.frames), so the <video> elements stay idle.
+    if (!this.frames) this._syncMedia(t, frozen);
 
     // If a video is still loading/seeking, keep the previous frame on screen
     // rather than flashing black.
     // Same while scrubbing (the 'seeked' event redraws), but never for more
     // than a second, so a stuck file can't freeze the preview.
-    if (this._waitingOnVideo(t, frozen)) {
+    if (!this.frames && this._waitingOnVideo(t, frozen)) {
       this._waitSince ||= performance.now();
       if (performance.now() - this._waitSince < 1000) { this.onRender(); return; }
     } else this._waitSince = 0;
@@ -599,6 +600,10 @@ export class Engine {
       src = this._image(m);
       if (!src.complete || !src.naturalWidth) return;
       sw = src.naturalWidth; sh = src.naturalHeight;
+    } else if (this.frames) {
+      const f = this.frames.get(c.id);
+      if (!f) return;
+      src = f.src; sw = f.w; sh = f.h;
     } else {
       const e = this.els.get(c.id);
       if (!e || e.el.readyState < 2 || !e.el.videoWidth) return;

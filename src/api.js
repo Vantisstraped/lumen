@@ -70,9 +70,12 @@ export const api = {
     return id;
   },
 
-  async exportChunk(id, data) {
-    if (native) return native.exportChunk(id, data);
-    browserExports.get(id).chunks.push(data);
+  // position: byte offset to write at (fast MP4 export patches earlier bytes); omitted = append.
+  async exportChunk(id, data, position) {
+    if (native) return native.exportChunk(id, data, position);
+    const ex = browserExports.get(id);
+    if (Number.isInteger(position)) (ex.placed ||= []).push({ data: data.slice(), position });
+    else ex.chunks.push(data);
     return true;
   },
 
@@ -82,7 +85,15 @@ export const api = {
     browserExports.delete(id);
     if (!cancelled && ex) {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(ex.chunks, { type: mime }));
+      let parts = ex.chunks;
+      if (ex.placed) {
+        const size = Math.max(...ex.placed.map((c) => c.position + c.data.byteLength));
+        const out = new Uint8Array(size);
+        for (const c of ex.placed) out.set(c.data, c.position);
+        parts = [out];
+      }
+      a.href = URL.createObjectURL(new Blob(parts, { type: mime }));
+      this.lastExportUrl = a.href; // for checking exports in the browser preview
       a.download = ex.name;
       a.click();
     }

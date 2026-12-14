@@ -161,10 +161,13 @@ function registerIpc() {
     return id;
   });
 
-  ipcMain.handle('export:chunk', async (_e, id, data) => {
+  // position: byte offset for formats that go back and patch (fast MP4 export); omitted = append.
+  ipcMain.handle('export:chunk', async (_e, id, data, position) => {
     const ex = exports.get(id);
     if (!ex) throw new Error('Unknown export');
-    await ex.handle.write(Buffer.from(data));
+    const buf = Buffer.from(data);
+    if (Number.isInteger(position) && position >= 0) await ex.handle.write(buf, 0, buf.length, position);
+    else await ex.handle.write(buf);
     return true;
   });
 
@@ -352,6 +355,40 @@ function createWindow() {
   win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
 }
 
+// ---------- Auto-updates (installed app only) ----------
+// New versions come from the GitHub releases (see "publish" in package.json). They download
+// in the background; Lumen offers a restart, and otherwise installs them when it next closes.
+let updateState = { status: 'idle' };
+function sendUpdate(state) {
+  updateState = state;
+  mainWindow?.webContents.send('update:state', state);
+}
+function setupUpdates() {
+  ipcMain.handle('update:get', () => ({ ...updateState, version: app.getVersion(), packaged: app.isPackaged }));
+  ipcMain.handle('update:install', () => {
+    if (updateState.status !== 'ready') return false;
+    setImmediate(() => require('electron-updater').autoUpdater.quitAndInstall(true, true));
+    return true;
+  });
+  ipcMain.handle('update:check', async () => {
+    if (!app.isPackaged) return { status: 'dev' };
+    try { await require('electron-updater').autoUpdater.checkForUpdates(); } catch (err) { sendUpdate({ status: 'error', message: String(err.message || err) }); }
+    return updateState;
+  });
+  if (!app.isPackaged) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (i) => sendUpdate({ status: 'downloading', version: i.version, percent: 0 }));
+  autoUpdater.on('download-progress', (p) => sendUpdate({ ...updateState, status: 'downloading', percent: Math.round(p.percent) }));
+  autoUpdater.on('update-downloaded', (i) => sendUpdate({ status: 'ready', version: i.version }));
+  autoUpdater.on('update-not-available', () => sendUpdate({ status: 'latest' }));
+  autoUpdater.on('error', (err) => { console.warn('Update check failed:', err?.message); sendUpdate({ status: 'error', message: String(err?.message || err) }); });
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 5000);
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+
 app.whenReady().then(async () => {
   protocol.handle('lumen', handleLumen);
   registerIpc();
@@ -360,6 +397,7 @@ app.whenReady().then(async () => {
   await loadSettings();
   if (settings.aiEnabled) mcp.start();
   createWindow();
+  setupUpdates();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

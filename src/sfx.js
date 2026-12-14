@@ -84,6 +84,19 @@ export const SFX = [
     },
   },
   {
+    // Censor bleep: a flat 1 kHz tone, long enough to trim to any word.
+    id: 'bleep', name: 'Bleep', len: 3, build: (c) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.frequency.value = 1000;
+      g.gain.setValueAtTime(0, 0);
+      g.gain.linearRampToValueAtTime(0.22, 0.004);
+      g.gain.setValueAtTime(0.22, 2.99);
+      g.gain.linearRampToValueAtTime(0, 3);
+      o.connect(g).connect(c.destination);
+      o.start(0); o.stop(3);
+    },
+  },
+  {
     id: 'tick', name: 'Clock tick', len: 1, build: (c) => {
       [0, 0.5].forEach((s) => noise(c, s, 0.03, 'bandpass', 3000, 3000, 0.9, 0.001, 8));
     },

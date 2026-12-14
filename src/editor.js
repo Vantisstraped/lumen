@@ -12,6 +12,8 @@ import { $, $$, esc, fmtTime, toast, modal, popupMenu } from './ui.js';
 import { icon } from './icons.js';
 import { CAPTION_STYLES, importSubtitleFile, scriptToCaptions, restyleCaptions, captionStyleProps } from './captions.js';
 import { openRecorder } from './record.js';
+import { autoBleep, SWEAR_SETS } from './bleep.js';
+import { fastExport, fastExportBlocker } from './fastExport.js';
 
 let onClose = () => {};
 let gesture = false;   // one undo step per slider drag / text edit
@@ -530,6 +532,7 @@ function renderLibrary() {
       <button class="import-btn" data-cap="script">${icon('pencil')}<span><b>Captions from a script</b><small>Paste what’s said; Lumen times it for you</small></span></button>
       <button class="import-btn" data-cap="file">${icon('upload2')}<span><b>Import subtitle file</b><small>.srt or .vtt</small></span></button>
       <button class="import-btn" data-cap="one">${icon('plus')}<span><b>Add one caption</b><small>At the playhead</small></span></button>
+      <button class="import-btn" data-cap="bleep">${icon('volumeOff')}<span><b>Auto bleep swears</b><small>Censors captions and bleeps the sound</small></span></button>
       ${libHead('Caption style', caps.length ? `<span class="muted small">${caps.length} caption${caps.length === 1 ? '' : 's'}</span>` : '')}
       <p class="lib-hint">${caps.length ? 'Click a style to restyle every caption.' : 'Pick a style, then add captions.'}</p>
       <div class="tile-grid">${Object.entries(CAPTION_STYLES).map(([k, s]) => `
@@ -592,6 +595,7 @@ async function onLibraryClick(e) {
   const cap = t.closest('[data-cap]')?.dataset.cap;
   if (cap === 'script') return scriptToCaptions();
   if (cap === 'file') return importSubtitleFile();
+  if (cap === 'bleep') return openAutoBleep();
   if (cap === 'one') {
     pushUndo();
     finishAdd(makeClip('text', 't2', { ...captionStyleProps(), text: 'Caption', start: S.engine.time, dur: 2, caption: true }));
@@ -709,6 +713,36 @@ function addMedia(m, track, time) {
 
   pushUndo();
   finishAdd(makeClip(m.kind, track, { mediaId: m.id, start, dur: m.kind === 'image' ? 5 : m.duration }));
+}
+
+async function openAutoBleep() {
+  if (!S.project.clips.some((c) => c.type === 'text' && (c.track === 't2' || c.caption))) {
+    toast('Add captions first: Auto bleep finds swears in your captions.');
+    return;
+  }
+  const opts = await modal({
+    title: 'Auto bleep swears',
+    body: `<p class="muted small">Lumen finds swear words in your captions, censors them (F***IN') and bleeps the sound when they're said.</p>
+      <div class="bleep-opts">
+        ${Object.entries(SWEAR_SETS).map(([k, s]) => `<label class="check"><input type="checkbox" data-set="${k}" ${k === 'mild' ? '' : 'checked'}> ${esc(s.label)}</label>`).join('')}
+      </div>
+      <div class="seg bleep-mode">
+        <label><input type="radio" name="bleep-mode" value="tone" checked> Bleep sound</label>
+        <label><input type="radio" name="bleep-mode" value="mute"> Mute only</label>
+      </div>`,
+    buttons: [
+      { label: 'Cancel', value: () => null },
+      { label: 'Bleep them', primary: true, value: (w) => ({
+        sets: [...w.querySelectorAll('[data-set]:checked')].map((x) => x.dataset.set),
+        sound: w.querySelector('[name=bleep-mode]:checked').value === 'tone',
+      }) },
+    ],
+  });
+  if (!opts) return;
+  if (!opts.sets.length) { toast('Pick at least one kind of word'); return; }
+  const r = await autoBleep(opts);
+  emit('select'); renderLibrary(); renderInspector();
+  toast(r.words ? `Bleeped ${r.words} word${r.words === 1 ? '' : 's'}` : 'No swear words found in the captions');
 }
 
 async function addSfx(id) {
@@ -1661,6 +1695,52 @@ export async function runExport(opts, outPath) {
 
   let handle = null, capturing = false, cancelled = false, failed = null, tick;
   const cancelBtn = $('#export-cancel');
+  const mode = $('#export-mode');
+
+  // Fast way first: graphics-card decode + encode, not tied to real time.
+  const fastFmt = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'audio/mp4': 'audio' }[mime.split(';')[0]];
+  const blocker = opts.realtime ? 'off' : fastFmt ? await fastExportBlocker(S.project, fastFmt, opts.res, opts.fps).catch((e) => String(e)) : 'format';
+  if (!blocker) {
+    let fastCancelled = false;
+    mode.textContent = 'Fast export (graphics card)';
+    cancelBtn.onclick = () => { fastCancelled = true; };
+    const started = performance.now();
+    try {
+      handle = await api.exportBegin(outPath);
+      eng.setScale(opts.res / 1080);
+      const r = await fastExport({
+        eng, handle, opts: { ...opts, fmt: fastFmt },
+        isCancelled: () => fastCancelled,
+        onProgress: (f) => {
+          const p = Math.min(100, Math.round(f * 100));
+          bar.style.width = `${p}%`;
+          pct.textContent = `${p}%`;
+        },
+      });
+      cancelled = r.cancelled;
+      console.info(`Fast export: ${dur.toFixed(1)}s of video in ${((performance.now() - started) / 1000).toFixed(1)}s`);
+      await api.exportEnd(handle, cancelled, mime);
+      handle = null;
+      overlay.hidden = true;
+      S.exporting = false;
+      return { failed: null, cancelled, mime, fast: true };
+    } catch (err) {
+      // Something the fast path couldn't handle: start over with the real-time export.
+      console.warn('Fast export failed, using real-time export:', err);
+      if (handle != null) await api.exportEnd(handle, true, mime).catch(() => {});
+      handle = null;
+      if (fastCancelled) { overlay.hidden = true; S.exporting = false; eng.setScale(1); eng.seek(0); return { failed: null, cancelled: true, mime }; }
+      toast('Fast export didn’t work for this project, so Lumen is exporting in real time instead.');
+    } finally {
+      cancelBtn.onclick = null;
+      eng.setScale(1);
+      eng.seek(0);
+    }
+  }
+  mode.textContent = 'Keep Lumen open until it finishes.';
+  bar.style.width = '0%';
+  pct.textContent = '0%';
+
   try {
     handle = await api.exportBegin(outPath);
     eng.setScale(opts.res / 1080);

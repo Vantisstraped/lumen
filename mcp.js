@@ -160,6 +160,14 @@ const TOOLS = [
     inputSchema: obj({ time: num('Seconds') }, ['time']),
   },
   {
+    name: 'auto_bleep',
+    description: 'Find swear words in the captions, censor them (F***IN\') and bleep or mute the sound where each is said. Needs captions on the timeline.',
+    inputSchema: obj({
+      sets: { type: 'array', items: { type: 'string', enum: ['strong', 'slurs', 'mild'] }, description: 'Which words: strong = f-word, slurs, mild = shit/bitch/ass/damn. Default strong + slurs' },
+      sound: { type: 'boolean', description: 'true = 1 kHz bleep tone (default), false = mute only' },
+    }),
+  },
+  {
     name: 'update_clip',
     description: 'Change any settings of a clip: timing, speed, position, scale, crop, filters, volume, fades, effect, animations, text and text style. Only the given properties change.',
     inputSchema: obj({ clip_id: str('Clip id from get_state'), props: CLIP_PROPS }, ['clip_id', 'props']),

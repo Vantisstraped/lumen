@@ -317,3 +317,9 @@ body.native .topbar { padding-right: 150px; } /* room for the native window butt
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* Update banner */
+.update-banner { position: fixed; right: 16px; bottom: 16px; z-index: 900; display: flex; align-items: center; gap: 10px; max-width: 440px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--text); }
+.update-banner[hidden] { display: none; }
+.update-banner > svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.update-banner span { flex: 1; }

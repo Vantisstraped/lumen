@@ -13,7 +13,14 @@ contextBridge.exposeInMainWorld('lumen', {
 
   chooseExportPath: (name, ext) => ipcRenderer.invoke('export:choose', name, ext),
   exportBegin: (filePath) => ipcRenderer.invoke('export:begin', filePath),
-  exportChunk: (id, data) => ipcRenderer.invoke('export:chunk', id, data),
+  exportChunk: (id, data, position) => ipcRenderer.invoke('export:chunk', id, data, position),
+  updateGet: () => ipcRenderer.invoke('update:get'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (cb) => {
+    ipcRenderer.removeAllListeners('update:state');
+    ipcRenderer.on('update:state', (_e, s) => cb(s));
+  },
   exportEnd: (id, cancelled) => ipcRenderer.invoke('export:end', id, cancelled),
   showInFolder: (p) => ipcRenderer.invoke('shell:showItem', p),
 

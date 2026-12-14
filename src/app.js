@@ -4,6 +4,7 @@ import { initHome, refreshHome } from './home.js';
 import { initEditor } from './editor.js';
 import { initAi } from './ai.js';
 import { initAiButtons } from './aiPanel.js';
+import { initUpdates } from './updates.js';
 import { api } from './api.js';
 import { $$ } from './ui.js';
 
@@ -15,6 +16,7 @@ initEditor({ onBack: refreshHome });
 initHome();
 initAi();
 initAiButtons();
+initUpdates();
 
 // Browser-preview only: expose state for debugging. Not present in the desktop app.
 if (!api.isNative) import('./state.js').then((m) => { window.__lumen = m; });

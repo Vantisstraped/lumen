@@ -8,6 +8,7 @@ import {
 } from './state.js';
 import { CAPTION_STYLES, addCaptions, chunkScript, timeChunks } from './captions.js';
 import { toast } from './ui.js';
+import { autoBleep } from './bleep.js';
 
 const EDITABLE = new Set([
   'start', 'dur', 'in', 'track', 'opacity', 'scale', 'x', 'y', 'rotation', 'flipH', 'flipV',
@@ -269,6 +270,12 @@ const TOOLS = {
     return clipSummary(c);
   },
 
+  async auto_bleep({ sets, sound = true }) {
+    needProject();
+    const r = await autoBleep({ sets: sets?.length ? sets : undefined, sound });
+    emit('select');
+    return { censored_words: r.words, bleeps: r.bleeps, note: r.words ? undefined : 'No swear words found in the captions' };
+  },
   async add_marker({ time }) {
     needProject();
     pushUndo();
