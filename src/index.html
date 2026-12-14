@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: data:;" />
+  <title>Lumen</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body>
+
+  <!-- ===================== HOME ===================== -->
+  <div id="home-view" class="view">
+    <header class="topbar">
+      <div class="brand"><span data-logo></span><span class="wordmark">Lumen</span></div>
+      <label class="search">
+        <i data-icon="search"></i>
+        <input id="home-search" type="text" placeholder="Search projects" autocomplete="off" />
+      </label>
+      <div class="topbar-actions">
+        <button class="ai-btn" data-ai-btn><i data-icon="sparkles"></i>Connect AI</button>
+        <button class="icon-btn" id="btn-help" title="Help & tutorials"><i data-icon="help"></i></button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="sidebar">
+        <button class="nav-item active" data-page="home"><i data-icon="home"></i><span>Home</span></button>
+        <button class="nav-item" data-page="projects"><i data-icon="folder"></i><span>Projects</span></button>
+        <button class="nav-item" data-page="templates"><i data-icon="grid"></i><span>Templates</span></button>
+        <button class="nav-item" data-page="tutorials"><i data-icon="book"></i><span>Tutorials</span></button>
+        <div class="sidebar-footer">
+          <span class="free-pill">Free forever</span>
+          <span class="muted small">No account needed. Your projects stay on this computer.</span>
+        </div>
+      </nav>
+      <main class="content" id="home-content"></main>
+    </div>
+  </div>
+
+  <!-- ===================== EDITOR ===================== -->
+  <div id="editor-view" class="view" hidden>
+    <header class="topbar ed-topbar">
+      <div class="ed-left">
+        <button class="icon-btn sm" id="btn-back" title="Back to home"><i data-icon="arrowLeft"></i></button>
+        <span data-logo></span>
+        <span class="ed-brand">Lumen</span>
+        <span id="save-status" class="save-status">All changes saved</span>
+      </div>
+      <div class="ed-center">
+        <input id="project-name" class="name-input" spellcheck="false" maxlength="80" title="Rename project" />
+      </div>
+      <div class="ed-right">
+        <button class="ai-btn" data-ai-btn><i data-icon="sparkles"></i>AI</button>
+        <button class="icon-btn sm" id="btn-shortcuts" title="Keyboard shortcuts (?)"><i data-icon="keyboard"></i></button>
+        <button class="btn primary" id="btn-export"><i data-icon="download"></i>Export</button>
+      </div>
+    </header>
+
+    <div class="ed-body">
+      <!-- Left: asset library -->
+      <aside class="ed-library">
+        <nav class="lib-tabs" id="lib-tabs"></nav>
+        <div class="lib-content" id="lib-content"></div>
+      </aside>
+
+      <!-- Center: player -->
+      <section class="ed-player">
+        <div class="panel-title">Player</div>
+        <div class="preview-stage" id="preview-stage">
+          <canvas id="preview"></canvas>
+          <div id="sel-box" class="sel-box" hidden></div>
+        </div>
+        <div class="transport">
+          <div class="time"><span id="time-now">00:00.00</span><span class="muted"> / </span><span id="time-total" class="muted">00:00.00</span></div>
+          <div class="transport-btns">
+            <button class="icon-btn sm" id="btn-start" title="Go to start (Home)"><i data-icon="skipBack"></i></button>
+            <button class="icon-btn sm" id="btn-prev-frame" title="Previous frame (←)"><i data-icon="prevFrame"></i></button>
+            <button class="play-btn" id="btn-play" title="Play (Space)"><i data-icon="play"></i></button>
+            <button class="icon-btn sm" id="btn-next-frame" title="Next frame (→)"><i data-icon="nextFrame"></i></button>
+            <button class="icon-btn sm" id="btn-end" title="Go to end (End)"><i data-icon="skipFwd"></i></button>
+          </div>
+          <div class="transport-right">
+            <button class="icon-btn sm" id="btn-loop" title="Loop playback (L)"><i data-icon="repeat"></i></button>
+            <select id="ratio-select" class="mini-select" title="Canvas size"></select>
+            <button class="icon-btn sm" id="btn-snapshot" title="Save this frame as a picture"><i data-icon="camera"></i></button>
+            <button class="icon-btn sm" id="btn-fullscreen" title="Full screen"><i data-icon="fullscreen"></i></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: properties -->
+      <aside class="ed-inspector" id="inspector"></aside>
+
+      <!-- Bottom: timeline -->
+      <section class="timeline">
+        <div class="tl-toolbar">
+          <div class="tl-tools">
+            <button class="icon-btn sm" id="btn-undo" title="Undo (Ctrl+Z)" disabled><i data-icon="undo"></i></button>
+            <button class="icon-btn sm" id="btn-redo" title="Redo (Ctrl+Y)" disabled><i data-icon="redo"></i></button>
+            <span class="tool-sep"></span>
+            <button class="tool-btn" id="btn-split" title="Split at playhead (S)"><i data-icon="scissors"></i>Split</button>
+            <button class="tool-btn" id="btn-delete" title="Delete (Del)"><i data-icon="trash"></i>Delete</button>
+            <button class="tool-btn" id="btn-duplicate" title="Duplicate (Ctrl+D)"><i data-icon="copy"></i>Duplicate</button>
+            <button class="tool-btn" id="btn-freeze" title="Freeze frame (F)"><i data-icon="snowflake"></i>Freeze</button>
+            <button class="tool-btn" id="btn-extract" title="Extract audio: put the clip's sound on its own track (E)" disabled><i data-icon="music"></i>Extract audio</button>
+            <span class="tool-sep"></span>
+            <button class="tool-btn" id="btn-voiceover" title="Record a voiceover while the video plays (R)"><i data-icon="mic"></i>Voiceover</button>
+            <button class="tool-btn" id="btn-marker" title="Add a marker at the playhead (M)"><i data-icon="flag"></i>Marker</button>
+          </div>
+          <div class="tl-zoom">
+            <button class="tool-btn on" id="btn-magnet" title="Magnetic main track: clips on Main stay back to back"><i data-icon="magnet"></i>Magnetic</button>
+            <button class="tool-btn on" id="btn-snap" title="Snapping (N)"><i data-icon="snap"></i>Snap</button>
+            <span class="tool-sep"></span>
+            <button class="icon-btn sm" id="btn-zoom-out" title="Zoom out (-)"><i data-icon="zoomOut"></i></button>
+            <input type="range" id="tl-zoom" min="10" max="400" value="80" title="Zoom" />
+            <button class="icon-btn sm" id="btn-zoom-in" title="Zoom in (+)"><i data-icon="zoomIn"></i></button>
+            <button class="icon-btn sm" id="btn-zoom-fit" title="Fit timeline to window"><i data-icon="fit"></i></button>
+          </div>
+        </div>
+        <div class="tl-body">
+          <div class="tl-heads" id="tl-heads"></div>
+          <div class="tl-scroll" id="tl-scroll">
+            <div class="tl-content" id="tl-content">
+              <div class="tl-ruler" id="tl-ruler"></div>
+              <div class="tl-lanes" id="tl-lanes"></div>
+              <div class="tl-playhead" id="tl-playhead"><span class="ph-knob"></span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Export progress -->
+    <div class="modal-backdrop export-overlay" id="export-overlay" hidden>
+      <div class="modal">
+        <div class="modal-head"><h3>Exporting…</h3></div>
+        <div class="modal-body">
+          <div class="progress"><div class="progress-bar" id="export-bar"></div></div>
+          <p class="muted small export-note"><span id="export-pct">0%</span> · Keep Lumen open until it finishes.</p>
+        </div>
+        <div class="modal-actions"><button class="btn" id="export-cancel">Cancel</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
